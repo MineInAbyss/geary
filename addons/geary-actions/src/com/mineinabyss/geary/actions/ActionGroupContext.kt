@@ -7,12 +7,20 @@ import kotlinx.coroutines.CoroutineScope
 class ActionGroupContext() {
     constructor(entity: GearyEntity) : this() {
         this.entity = entity
+        this.origin = entity
     }
 
     var entity: GearyEntity?
         get() = environment["entity"] as? GearyEntity
         set(value) {
             environment["entity"] = value
+        }
+
+    /** The entity the action group started on, unchanged by `become` */
+    var origin: GearyEntity?
+        get() = environment["origin"] as? GearyEntity
+        private set(value) {
+            environment["origin"] = value
         }
 
     val coroutineScope: CoroutineScope? get() = entity?.world?.engine?.mainScope
