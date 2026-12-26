@@ -11,6 +11,8 @@ import com.mineinabyss.geary.observers.EventToObserversMap
 import com.mineinabyss.geary.observers.Observer
 import com.mineinabyss.geary.observers.builders.*
 
+private class ObserverOwner(val entity: GearyEntity)
+
 inline fun <reified T : Any> GearyEntity.observe(): ObserverEventsBuilder<ObserverContext> {
     return observe(world.componentId<T>())
 }
@@ -26,10 +28,11 @@ fun GearyEntity.attachObserver(observer: Observer) {
     val observerEntity = world.entity {
         // TODO avoid cast
         set(EventToObserversMap(world.records).apply { addObserver(observer) })
+        set(ObserverOwner(this@attachObserver))
         addRelation<ChildOf>(this@attachObserver) // Remove entity when original is removed
     }
     //TODO remove when prefabs auto propagate component adds down
-    instances.forEach { it.addRelation<Observer>(observerEntity) }
+    addObserverToInstances(observerEntity)
     addRelation<Observer>(observerEntity)
 }
 
@@ -48,16 +51,31 @@ fun GearyEntity.removeObserver(observer: Observer) = with(world) {
 }
 
 /**
- * Removes every observer attached to this entity, along with the copies [attachObserver] gave its instances.
+ * Removes every observer attached directly to this entity, along with the copies its instances got.
+ * Observers inherited from a prefab are left alone, since they still belong to that prefab.
  * Clearing the entity alone leaves those copies behind, so instances would keep firing the old observers
  */
 fun GearyEntity.detachObservers() = with(world) {
     getRelationsByKind(comp.observer).forEach { relation ->
         val observerEntity = relation.target.toGeary()
+        if (observerEntity.get<ObserverOwner>()?.entity != this@detachObservers) return@forEach
         queryManager.getEntitiesMatching(family { hasRelation(comp.observer, observerEntity.id) })
             .toEntityArray(world)
             .forEach { it.removeRelation<Observer>(observerEntity) }
         observerEntity.removeEntity()
+    }
+}
+
+/** Gives existing instances, at any depth, the observers this entity has gained since they extended it */
+fun GearyEntity.propagateObservers() = with(world) {
+    getRelationsByKind(comp.observer).forEach { addObserverToInstances(it.target.toGeary()) }
+}
+
+private fun GearyEntity.addObserverToInstances(observerEntity: GearyEntity) {
+    instances.forEach { instance ->
+        if (instance.hasRelation<Observer?>(observerEntity)) return@forEach
+        instance.addRelation<Observer>(observerEntity)
+        instance.addObserverToInstances(observerEntity)
     }
 }
 
