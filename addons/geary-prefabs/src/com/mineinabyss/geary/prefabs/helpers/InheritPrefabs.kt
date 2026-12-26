@@ -1,6 +1,7 @@
 package com.mineinabyss.geary.prefabs.helpers
 
 import com.mineinabyss.geary.datatypes.Entity
+import com.mineinabyss.geary.observers.entity.propagateObservers
 import com.mineinabyss.geary.prefabs.PrefabKey
 import com.mineinabyss.geary.prefabs.configuration.components.InheritPrefabs
 import com.mineinabyss.geary.prefabs.entityOfOrNull
@@ -22,4 +23,5 @@ fun Entity.inheritPrefabsIfNeeded(instances: Set<Entity> = setOf()): Unit = with
         parent.inheritPrefabsIfNeeded(instances + this@inheritPrefabsIfNeeded)
         extend(parent)
     }
+    propagateObservers()
 }
